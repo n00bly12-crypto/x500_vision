@@ -2,3 +2,8 @@
 *.py text eol=lf
 *.onnx binary
 *.png binary
+
+# Exclude program files from generated ZIP and tar archives.
+*.py export-ignore
+*.cmd export-ignore
+*.onnx export-ignore

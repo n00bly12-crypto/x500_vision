@@ -6,9 +6,11 @@ X500 Vision runs YOLO11n object detection and ArUco marker detection on the same
 
 **Start here** · [Test without a camera](#try-it-without-a-camera) → [Use a webcam](#use-a-webcam) · [View ROS 2 results](#ros-2-humble)
 
+> Use a Git checkout to run the detectors. The ZIP includes the guides, test marker and sample preview.
+
 ## Try it without a camera
 
-1. Install 64-bit Python 3.12 with the Windows `py` launcher. Download and extract the [project ZIP](https://github.com/n00bly12-crypto/x500_vision/archive/refs/heads/main.zip) or clone the repository.
+1. Install 64-bit Python 3.12 with the Windows `py` launcher. Open the project folder in your Git checkout.
 2. Double-click `TEST_WITHOUT_CAMERA.cmd`. The first run needs internet access to install packages in `%LOCALAPPDATA%\Drone_Object_Aruco\venv`.
 3. Look for `PASS: YOLO11n and test marker ID 7` in the console. The test runs both detectors on the included image and checks the marker ID.
 
@@ -20,7 +22,7 @@ The test image contains one marker at pixel (320, 240). The preview below shows 
 
 ## Use a webcam
 
-Double-click one launcher in the extracted folder. The app selects the camera by its Windows device name. If several devices match, choose one from the list.
+Double-click one launcher in the project folder. The app selects the camera by its Windows device name. If several devices match, choose one from the list.
 
 | Launcher | Camera |
 | --- | --- |
