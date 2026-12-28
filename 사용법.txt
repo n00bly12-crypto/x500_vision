@@ -1,0 +1,40 @@
+객체 + ArUco 동시 탐지 | Windows 웹캠 실습
+
+두 파일 중 하나만 두 번 클릭하세요.
+  LAPTOP_OBJECT_ARUCO.cmd           노트북 내장 카메라 (OV02C10 우선)
+  EXTERNAL_WEBCAM_OBJECT_ARUCO.cmd  외장 웹캠 (Logitech BRIO 우선)
+
+실행 전에 다른 카메라 앱을 닫습니다. 카메라 순서가 바뀌어도 이름으로 선택합니다.
+장치를 구분할 수 없을 때만 후보 목록에서 선택합니다. 장치 번호를 수정할 필요가 없습니다.
+
+같은 640×480 원본 프레임에서 두 검출기를 실행합니다.
+  파란색 상자    YOLO11n 객체 이름과 신뢰도. 기준 0.45, 전체 80종.
+  초록색 테두리  ArUco 사전 이름, ID, 중심 좌표. 첫 모서리는 주황색 점으로 표시합니다.
+  왼쪽 위가 원점이고 오른쪽 x, 아래 y 픽셀입니다. 실제 거리를 측정하지 않습니다.
+  카메라가 요청 해상도를 지원하지 않으면 종횡비를 유지하고 여백을 추가합니다.
+  기존 객체 전용 yolo11n.pt를 640×480 입력의 ONNX 모델로 변환했습니다.
+  차선 모델과 Canny 필터는 사용하지 않습니다. 영상은 저장하지 않습니다.
+
+확인 방법
+  TEST_MARKER_ID_7.png를 다른 화면에 띄우거나 흰 여백까지 인쇄하세요.
+  마커와 물병을 나란히 보여 주고 ID 7과 bottle이 한 화면에 뜨는지 확인합니다.
+  D 키로 마커 사전을 바꿉니다. 기본 AUTO는 4X4_50, 5X5_100, 6X6_250, 7X7_50을 검사합니다.
+  Q 또는 Esc로 종료합니다. 카메라 창의 X 버튼으로도 종료할 수 있습니다.
+
+ROS 2 (선택)
+  WSL Ubuntu-22.04와 ROS 2 Humble이 있으면 자동으로 object_aruco_camera 노드를 시작합니다.
+  ROS 2가 없어도 Windows 탐지 창을 사용할 수 있습니다. 비행 제어 명령은 보내지 않습니다.
+  각 토픽은 std_msgs/msg/String 타입으로 JSON을 담습니다. 이미지 자체는 발행하지 않습니다.
+  /camera/aruco     markers 배열. dictionary, id, center_px, corners_px
+  /camera/objects   objects 배열. class_id, label, score, xyxy_px (왼쪽 위와 오른쪽 아래)
+  공통 필드는 camera, read_time_ns (Windows에서 프레임을 읽은 시각), width, height입니다.
+  탐지되지 않은 항목은 빈 배열입니다. ROS 전송이 늦어지면 대기 중인 결과를 최신 것으로 바꿉니다.
+  Ubuntu 터미널에서 다음 명령을 사용할 수 있습니다.
+    source /opt/ros/humble/setup.bash
+    ros2 topic echo /camera/aruco --once --full-length
+    ros2 topic echo /camera/objects --once --full-length
+
+다른 Windows PC에서는 전체 폴더를 함께 옮기세요. ZIP 파일은 먼저 압축을 풉니다.
+Python 3.12 x64와 py 런처를 권장합니다. 첫 실행 시 인터넷에서 실행 패키지를 받아
+%LOCALAPPDATA%\Drone_Object_Aruco\venv에 설치합니다. 학습용 PyTorch 설치는 필요 없습니다.
+모델 원본은 기존 객체 전용 Ultralytics YOLO11n입니다. https://github.com/ultralytics/ultralytics

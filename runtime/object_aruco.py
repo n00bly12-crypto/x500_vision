@@ -1,0 +1,200 @@
+"""Single-frame YOLO11n + ArUco preview. Windows capture, optional WSL ROS 2."""
+import argparse
+import ast
+import os
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import sys
+import time
+
+import cv2 as cv
+import numpy as np
+import onnxruntime as ort
+from pygrabber.dshow_graph import FilterGraph
+
+from markers import Bridge, MODES, choose, detect, detectors
+
+HERE = Path(__file__).resolve().parent
+W, H = 640, 480
+CONFIDENCE, IOU = 0.45, 0.70
+cv.setNumThreads(1)
+
+
+class Objects:
+    """The exported detector takes RGB float32 at exactly 640x480, no padding."""
+    def __init__(self):
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = min(4, max(1, (os.cpu_count() or 4) - 1))
+        options.inter_op_num_threads = 1
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        self.session = ort.InferenceSession(str(HERE/"yolo11n.onnx"), options,
+                                            providers=["CPUExecutionProvider"])
+        spec = self.session.get_inputs()[0]
+        if spec.shape != [1, 3, H, W]:
+            raise ValueError(f"Expected [1,3,480,640], got {spec.shape}")
+        self.key = spec.name
+        self.names = ast.literal_eval(self.session.get_modelmeta().custom_metadata_map["names"])
+
+    def __call__(self, frame):
+        blob = cv.dnn.blobFromImage(frame, 1/255., (W,H), swapRB=True)
+        raw = self.session.run(None, {self.key:blob})[0][0].T
+        scores = raw[:,4:].max(axis=1)
+        keep = scores > CONFIDENCE
+        if not keep.any():
+            return []
+        raw, scores = raw[keep], scores[keep]
+        ids = raw[:,4:].argmax(axis=1).astype(np.int32)
+        xywh = raw[:,:4].copy()
+        xywh[:,:2] -= xywh[:,2:]*.5
+        selected = cv.dnn.NMSBoxesBatched(xywh.tolist(), scores.tolist(), ids.tolist(),
+                                           CONFIDENCE, IOU)
+        objects = []
+        for j in np.asarray(selected).reshape(-1)[:300]:
+            x,y,w,h = map(float,xywh[j])
+            cid = int(ids[j])
+            box = [max(0.,x), max(0.,y), min(float(W),x+w), min(float(H),y+h)]
+            if box[0] < box[2] and box[1] < box[3]:
+                objects.append(dict(class_id=cid,label=self.names[cid],score=float(scores[j]),
+                                    xyxy_px=[round(v,2) for v in box]))
+        return objects
+
+
+def label(frame, s, x, y, bgr):
+    font, size = cv.FONT_HERSHEY_SIMPLEX, .46
+    (w,h), _ = cv.getTextSize(s,font,size,1)
+    x = max(0, min(W-w-11,x))
+    y = max(h+7,min(H-1,y))
+    cv.rectangle(frame,(x,y-h-7),(x+w+10,y),bgr,-1)
+    cv.putText(frame,s,(x+5,y-4),font,size,(22,25,26),1,cv.LINE_AA)
+
+
+def preview(frame, packet, fps, mode, state):
+    obj, tag = (255,199,65), (95,240,125)
+    out = frame.copy()
+    for item in packet["objects"]:
+        x,y,u,v = (round(z) for z in item["xyxy_px"])
+        cv.rectangle(out,(x,y),(u,v),obj,2,cv.LINE_AA)
+        label(out, f"{item['label']} {item['score']:.0%}", x,y,obj)
+    for m in packet["markers"]:
+        pts = np.rint(m["corners_px"]).astype(np.int32)
+        x,y = np.rint(m["center_px"]).astype(int)
+        cv.polylines(out,[pts],True,tag,2,cv.LINE_AA)
+        cv.circle(out,tuple(pts[0]),4,(50,115,255),-1)
+        cv.drawMarker(out,(x,y),(0,225,255),cv.MARKER_CROSS,16,2)
+        label(out, f"ID {m['id']}  {m['dictionary']}  ({x},{y})",
+              int(pts[:,0].min()),int(pts[:,1].min()),tag)
+    dark=(34,29,24)
+    out = cv.copyMakeBorder(out,34,29,0,0,cv.BORDER_CONSTANT,value=dark)
+    def txt(s,x,y,color=(240,240,240)):
+        cv.putText(out,s,(x,y),cv.FONT_HERSHEY_SIMPLEX,.49,color,1,cv.LINE_AA)
+    txt(packet["camera"].upper()+"  640x480",10,23)
+    txt(f"Objects  {len(packet['objects'])}",215,23,obj)
+    txt(f"ArUco  {len(packet['markers'])}",353,23,tag)
+    txt(f"{fps:.1f} FPS",528,23)
+    txt("ROS 2: "+state,10,534)
+    txt("D: "+mode,220,534)
+    txt("Q / Esc: quit",508,534)
+    return out
+
+
+def process(frame, role, stamp, engines, model, pool):
+    if frame.shape[:2] != (H,W):
+        # Some webcams ignore requested modes. Preserve shape and pixel alignment.
+        h,w = frame.shape[:2]
+        scale = min(W/w, H/h)
+        u,v = round(w*scale), round(h*scale)
+        resized = cv.resize(frame,(u,v),interpolation=cv.INTER_AREA)
+        frame = np.zeros((H,W,3), np.uint8)
+        x,y = (W-u)//2,(H-v)//2
+        frame[y:y+v,x:x+u] = resized
+    inference = pool.submit(model,frame)
+    markers = detect(frame,engines)
+    packet = dict(camera=role,read_time_ns=stamp,width=W,height=H,
+                  markers=markers, objects=inference.result())
+    return frame,packet
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("role",choices=["laptop","external"])
+    ap.add_argument("--probe",action="store_true",help="Read and process 12 frames, without saving or publishing")
+    ap.add_argument("--check",action="store_true",help="Run both detectors on the included marker")
+    args = ap.parse_args()
+    mode = 0
+    engines = detectors(MODES[mode])
+    model = Objects()
+    if args.check:
+        marker = cv.imdecode(np.fromfile(HERE.parent/"TEST_MARKER_ID_7.png",np.uint8),1)
+        with ThreadPoolExecutor(1) as pool:
+            frame,pkt = process(marker,args.role,time.time_ns(),engines,model,pool)
+        assert [m["id"] for m in pkt["markers"]] == [7]
+        preview(frame,pkt,0,"AUTO","test")
+        print("PASS: YOLO11n and test marker ID 7")
+        return
+    names = FilterGraph().get_input_devices()
+    index = choose(args.role,names)
+    print(f"Selected {args.role}: {names[index]} (DirectShow {index})")
+    title = "Object + ArUco  |  "+args.role.upper()
+    cap = cv.VideoCapture(index,cv.CAP_DSHOW)
+    bridge = None
+    try:
+        if not cap.isOpened():
+            raise RuntimeError("Cannot open camera. Close other camera apps and check Windows permissions.")
+        cap.set(cv.CAP_PROP_FRAME_WIDTH,W)
+        cap.set(cv.CAP_PROP_FRAME_HEIGHT,H)
+        n = misses = 0
+        fps = 0.
+        with ThreadPoolExecutor(1) as pool:
+            while True:
+                ok, frame = cap.read()
+                stamp = time.time_ns()
+                if not ok or frame is None or frame.size==0:
+                    misses += 1
+                    if misses>15:
+                        raise RuntimeError("No frames. Reconnect the selected camera and restart.")
+                    time.sleep(.05)
+                    continue
+                if n == 0:
+                    print(f"Capture {frame.shape[1]}x{frame.shape[0]}; processing 640x480")
+                misses=0
+                frame,pkt = process(frame,args.role,stamp,engines,model,pool)
+                now=time.perf_counter()
+                n+=1
+                if n==1:
+                    start=last=now
+                else:
+                    instant=1/max(.001,now-last)
+                    fps=instant if n==2 else .85*fps+.15*instant
+                    last=now
+                if args.probe:
+                    preview(frame,pkt,fps,MODES[mode],"test")
+                    if n>=12:
+                        print(f"PASS: both detectors on {n} frames; {(n-1)/(now-start):.1f} FPS after first frame")
+                        break
+                    continue
+                if bridge is None:
+                    cv.namedWindow(title,cv.WINDOW_NORMAL | cv.WINDOW_KEEPRATIO)
+                    cv.resizeWindow(title,W,H+63)
+                    bridge=Bridge()
+                bridge.submit(pkt)
+                cv.imshow(title,preview(frame,pkt,fps,MODES[mode],bridge.state))
+                key=cv.waitKey(1)&255
+                if key in (27,81,113) or cv.getWindowProperty(title,cv.WND_PROP_VISIBLE)<1:
+                    break
+                if key in (68,100):
+                    mode=(mode+1)%len(MODES)
+                    engines=detectors(MODES[mode])
+    finally:
+        cap.release()
+        cv.destroyAllWindows()
+        if bridge:
+            bridge.close()
+
+
+if __name__=="__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
+    except (RuntimeError,ValueError,cv.error,OSError) as e:
+        sys.exit(str(e))
