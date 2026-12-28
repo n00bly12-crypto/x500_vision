@@ -1,14 +1,14 @@
-# X500 Camera
+# X500 Vision
 
 [English](README.md) · 한국어
 
-X500 Camera는 640 × 480 웹캠 영상에서 YOLO11n으로 물체를, ArUco로 마커를 동시에 검출합니다. Windows에서 노트북 내장 카메라나 USB 웹캠을 선택해 CPU로 실행합니다. WSL을 통해 검출 결과를 ROS 2 Humble로 보낼 수도 있습니다.
+X500 Vision는 640 × 480 웹캠 영상에서 YOLO11n으로 물체를, ArUco로 마커를 동시에 검출합니다. Windows에서 노트북 내장 카메라나 USB 웹캠을 선택해 CPU로 실행합니다. WSL을 통해 검출 결과를 ROS 2 Humble로 보낼 수도 있습니다.
 
 **처음 실행하는 순서** · [카메라 없이 테스트](#카메라-없이-테스트하기) → [웹캠 사용](#웹캠-사용하기) · [ROS 2 결과 확인](#ros-2-humble)
 
 ## 카메라 없이 테스트하기
 
-1. Windows에 `py` 런처가 포함된 64비트 Python 3.12를 설치합니다. [프로젝트 ZIP](https://github.com/n00bly12-crypto/x500_camera/archive/refs/heads/main.zip)을 내려받아 압축을 풀거나 Git으로 저장소를 복제합니다.
+1. Windows에 `py` 런처가 포함된 64비트 Python 3.12를 설치합니다. [프로젝트 ZIP](https://github.com/n00bly12-crypto/x500_vision/archive/refs/heads/main.zip)을 내려받아 압축을 풀거나 Git으로 저장소를 복제합니다.
 2. `TEST_WITHOUT_CAMERA.cmd`를 더블클릭합니다. 처음 실행할 때는 `%LOCALAPPDATA%\Drone_Object_Aruco\venv`에 패키지를 설치하므로 인터넷 연결이 필요합니다.
 3. 콘솔에 `PASS: YOLO11n and test marker ID 7`이 표시되면 성공입니다. 이 테스트는 샘플 이미지에 두 검출기를 실행하고 마커 ID가 7인지 확인합니다.
 
