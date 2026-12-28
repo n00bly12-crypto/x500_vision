@@ -1,4 +1,4 @@
-# x500_camera
+# X500 Camera
 
 English · [한국어](README.ko.md)
 
