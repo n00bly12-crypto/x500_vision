@@ -42,7 +42,7 @@ Add `--field` to either launcher in PowerShell. Use the first command for viewin
 .\system\TEST_DISTANCE.cmd --field --marker-id 5
 ```
 
-The stacked OneDrive X500 Live v0.7.0 field defines the following `4X4_50` targets. Coordinates are east, north in meters. These are simulator dimensions. Verify the black edges on real targets before using this profile.
+X500 Live v0.7.0 uses the following `4X4_50` markers in its stacked layout. Coordinates are east, north in meters. These are simulator dimensions. Verify the black edges on real targets before using this profile.
 
 | ID | Black edge | Location (E, N) | Center height |
 | --- | --- | --- | --- |

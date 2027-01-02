@@ -11,7 +11,7 @@ Vision uses its own vMAJOR.MINOR.PATCH sequence. The first numbered build is v0.
 
 The practice workflow keeps an adjustable marker for desktop tests. A single shared edge length would overstate a 500 mm marker's range by 40% if set to 700 mm. Field mode therefore selects size by ID and skips pose estimation for unknown IDs.
 
-- **Field reference.** The OneDrive X500 Live v0.7.0 `system/field_tags.py` places 500 mm floor IDs 1–4 and 700 mm upright IDs 5 and 6 at heights of 2 m and 4 m. Use the [current Live generator](https://github.com/n00bly12-crypto/x500_live/blob/main/system/field_tags.py) on main. Earlier builds such as `a066402` used upright ID 7. Vision keeps ID 7 for practice only.
+- **Field reference.** The field generator in X500 Live v0.7.0 places 500 mm floor IDs 1–4 and 700 mm upright IDs 5 and 6 at heights of 2 m and 4 m. Use the [current Live generator](https://github.com/n00bly12-crypto/x500_live/blob/main/system/field_tags.py) on main. Earlier builds such as `a066402` used upright ID 7. Vision keeps ID 7 for practice only.
 - **Physical camera reference.** Vision owns the intrinsic matrix and distortion for each camera profile. The simulator's nominal field of view cannot establish a real calibration. Without a saved profile the preview marks ranges with ~ and assumes 65° horizontal FOV and zero distortion. Calibration and field selection are independent.
 - **Verification.** Practice compares ID 7 against a measured range. Field accepts IDs 1–6. The error is positive when the displayed range is too long. A check does not overwrite calibration. Both ROS topics carry the profile and method. [Message fields](README.md#ros-2-humble) include the optional pose and verification values.
 
