@@ -1,5 +1,6 @@
 """Camera-specific intrinsics and square marker pose, in camera coordinates."""
 import hashlib
+import time
 import os
 from pathlib import Path
 import cv2 as cv
@@ -32,6 +33,41 @@ def positive(prompt, default=""):
         print("Enter a positive number.")
 
 
+def live_profile(path, shape):
+    """Start immediately. Use measured geometry when available."""
+    saved = load(path)
+    if saved is not None:
+        return "calibrated", saved
+    width_file = path.with_suffix(".width_mm")
+    try:
+        width = int(width_file.read_text())
+        if not 1 <= width <= 9999:
+            width = 60
+    except (OSError, ValueError):
+        width = 60
+    h, w = shape[:2]
+    f = w * min(640/w, 480/h) / (2*np.tan(np.deg2rad(65/2)))
+    K = np.array([[f,0.,319.5],[0.,f,239.5],[0.,0.,1.]])
+    print(f"ESTIMATED | assumed horizontal FOV 65 degrees | marker {width} mm | +/- adjusts width")
+    return "estimated", (K, np.zeros(5), width/1000)
+
+
+def adjust_width(path, params, change):
+    width = max(1, min(9999, round(params[2]*1000) + change))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.with_suffix(".width_mm").write_text(str(width))
+    return params[0], params[1], width/1000
+
+
+def setup(cap, path, first, normalize):
+    print("Keep camera stationary. Show 10 x 7 checkerboard squares with a white margin.")
+    print("Hold still for each capture, then move and tilt the board. Q cancels.")
+    try:
+        return calibrate(cap, path, first, normalize)
+    finally:
+        cv.destroyAllWindows()
+
+
 def fit(samples):
     board = np.zeros((54, 3), np.float32)
     board[:, :2] = np.mgrid[:9, :6].T.reshape(-1, 2) * .017
@@ -48,40 +84,54 @@ def calibrate(cap, path, first, normalize):
     title = "Camera calibration"
     samples = []
     frame = first
-    status = "Move to edges and tilt in both directions"
+    anchor = None
     while True:
-        view = normalize(frame)
+        view = normalize(frame).copy()
         gray = cv.cvtColor(view, cv.COLOR_BGR2GRAY)
         found, corners = cv.findChessboardCornersSB(gray, BOARD)
-        if found:
+        now = time.monotonic()
+        status = "Show all 10 x 7 squares and white margin"
+        if not found:
+            anchor = None
+        else:
             cv.drawChessboardCorners(view, BOARD, corners, True)
-        for y, msg in [(22, f"{len(samples)}/{COUNT}  Space: capture   Q: cancel"),
-                       (460, status if found else "Show the entire checkerboard")]:
+            def shift(other):
+                return np.mean(np.linalg.norm(corners-other, axis=2))
+            if any(min(shift(s),shift(s[::-1])) < 18 for s in samples):
+                anchor = None
+                status = "Change position and tilt the board"
+            elif anchor is None or shift(anchor) > 2:
+                anchor, start, frames = corners.copy(), now, 1
+                status = "Hold still"
+            else:
+                frames += 1
+                status = "Hold still"
+                if frames >= 4 and now-start >= .45:
+                    samples.append(corners.copy())
+                    anchor = None
+                    status = "Captured - move toward edges and vary tilt"
+        for y, msg in [(22, f"{len(samples)}/{COUNT}  Auto capture   Q: cancel"), (460,status)]:
             cv.putText(view, msg, (9,y), 0, .55, (0,0,0), 4)
             cv.putText(view, msg, (9,y), 0, .55, (110,255,170), 1, cv.LINE_AA)
         cv.imshow(title, view)
         key = cv.waitKey(15) & 255
         if key in (27,81,113) or cv.getWindowProperty(title, cv.WND_PROP_VISIBLE)<1:
-            return
-        if key == 32 and found:
-            if any(np.mean(np.linalg.norm(corners-s, axis=2)) < 18 for s in samples):
-                status = "Too similar - move or tilt the board"
-            else:
-                samples.append(corners)
-                status = "Saved view - change angle or position"
-                if len(samples) == COUNT:
-                    break
+            return None
+        if len(samples) == COUNT:
+            break
         ok, frame = cap.read()
         if not ok or frame.shape != first.shape:
             raise RuntimeError("Camera stream changed. Restart calibration.")
     rms, K, D = fit(samples)
     cv.destroyWindow(title)
-    side = positive("Measured OUTER black marker side on phone in mm: ") / 1000
+    side = positive("Actual black marker edge in mm (exclude white margin): ") / 1000
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp.npz")
     np.savez(tmp, K=K, D=D, side=side)
     tmp.replace(path)
+    path.with_suffix(".json").unlink(missing_ok=True)
     print(f"Calibration saved. RMS {rms:.3f} px, marker {side*1000:g} mm. {path}")
+    return K, D, side
 
 
 def measure(marker, params):

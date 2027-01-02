@@ -1,19 +1,18 @@
-﻿# X500 Vision | ArUco 거리 측정
+﻿# X500 Vision | 카메라 보정 및 자동 거리 측정
 
-1. 휴대폰에 가로 10칸, 세로 7칸의 정사각형 체스판(내부 교차점 9 × 6)을 띄웁니다. 흰 여백을 두고 화면 회전과 자동 잠금을 끕니다. 거리 확인에는 ArUco 4X4_50 ID 7을 표시합니다.
-2. 내장 카메라는 CALIBRATE_LAPTOP.cmd, USB 카메라는 CALIBRATE_EXTERNAL_WEBCAM.cmd를 실행합니다.
-3. 체스판 전체가 보이고 색 점이 표시되면 잠시 멈춰 Space를 누릅니다. 중앙과 네 모서리, 거리, 좌우 및 상하 기울기를 바꿔 15장을 수집합니다. Q 또는 Esc로 취소합니다.
-4. 콘솔에 휴대폰에 표시한 마커의 검은 사각형 바깥쪽 한 변 길이(흰 여백 제외)을 mm 단위로 입력합니다. 화면 확대 비율을 유지하세요. 카메라마다 별도로 진행합니다.
-5. TEST_DISTANCE.cmd에서 L 또는 E를 선택하고 렌즈에서 표식 중심까지 실측한 거리(m)를 입력합니다. AUTO에서 ID 7 마커를 보여 주세요. err는 추정값에서 실측값을 뺀 오차(cm)입니다. 거리를 바꿀 때마다 다시 실행합니다.
-6. 이후 LAPTOP_OBJECT_ARUCO.cmd 또는 EXTERNAL_WEBCAM_OBJECT_ARUCO.cmd를 실행합니다. 첫 값은 렌즈에서 표식 중심까지 거리입니다. X는 오른쪽, Y는 아래쪽, Z는 광축 전방이 양수이며 모두 m 단위입니다.
+1. 내장 카메라는 LAPTOP_OBJECT_ARUCO.cmd, USB 웹캠은 EXTERNAL_WEBCAM_OBJECT_ARUCO.cmd를 실행합니다.
+2. 실행 즉시 거리와 X/Y/Z(m)를 표시합니다. 보정값이 없으면 ESTIMATED(수평 화각 65도, 기본 마커 한 변 60 mm)를 표시합니다. 영상 창에서 + 또는 -를 눌러 흰 여백을 제외한 검은 변의 실측 길이에 맞추세요. 1 mm씩 변경되며 자동 저장됩니다. 추정값을 비행 제어에 사용하지 마세요.
+선택 사항: M을 눌러 보정할 때만 카메라를 고정합니다. 휴대폰에 흰 여백이 있는 가로 10칸 × 세로 7칸 체스판(내부 교차점 9 × 6)을 표시합니다. 화면 회전과 확대 비율을 고정하세요.
+3. 보드 전체를 보여 주고 잠시 멈추면 자동 촬영됩니다. 중앙과 가장자리, 거리, 상하 및 좌우 기울기를 바꿔 15장을 수집합니다. Q 또는 Esc로 취소합니다.
+4. 콘솔에서 실제 ArUco 마커의 검은 정사각형 바깥 한 변 길이를 mm로 입력합니다. 흰 여백은 제외합니다. 모든 마커는 같은 크기여야 합니다.
+5. 이후 자동으로 추적합니다. M은 재보정입니다. 카메라, 줌, 초점, 해상도 또는 마커 크기가 바뀌면 재보정하세요.
+6. 출발 전 system/TEST_DISTANCE.cmd에서 실측한 거리(m)를 입력하고 AUTO에서 4X4_50 ID 7을 확인합니다. err는 추정값에서 실측값을 뺀 오차(cm)입니다.
+거리 누락은 측정 실패이며 0 m가 아닙니다. 실제 비행 제어용으로 검증되지 않았습니다.
 
-모든 표식에 같은 변 길이를 적용합니다. 다른 크기, 줌, 초점 설정 또는 카메라로 바꾸면 다시 보정하세요. 같은 이름의 카메라는 같은 프로필을 쓸 수 있습니다. 보정값은 각 PC의 %LOCALAPPDATA%\Drone_Object_Aruco에 저장됩니다.
-보정 전에는 픽셀만 표시합니다. 표식이 너무 작거나 투영 오차가 크면 거리 표시를 생략합니다. YOLO 사물에는 거리를 표시하지 않습니다. 실제 비행 제어용으로 검증되지 않았습니다.
+# Calibrated tracking
 
-# Quick start
-
-Display a 10 by 7 checkerboard of square cells (9 by 6 inner corners) on your phone with white margins. Lock rotation. For distance use ArUco 4X4_50 ID 7. Measure its outer black edge on the screen, excluding white margins. Keep the displayed size fixed.
-Run the matching CALIBRATE launcher. Hold the checkerboard flat and press Space for 15 distinct views including both tilt axes and the frame edges. Enter the measured marker width in mm when prompted.
-Run TEST_DISTANCE, select L or E, enter the measured lens-to-center range in meters and show marker 7 in AUTO. Error is estimate minus reference in cm. Restart for each new reference.
-Use the original launchers for daily detection. All markers must share the calibrated size. Recalibrate after changes to size, camera, zoom or focus. Same-name cameras can share a profile.
-ROS 2 /camera/aruco adds distance_m, xyz_m (right, down, forward), rotation_vector_rad (Rodrigues), marker_side_m and reprojection_px for valid estimates only. Missing fields mean unavailable.
+Open either normal camera launcher. The preview opens immediately. ESTIMATED (~) assumes a 65 degree horizontal field of view and a 60 mm marker by default. Adjust the measured black edge with +/- in 1 mm steps. The width is remembered per camera profile. Estimates are for preview only, never flight control. A saved calibration takes priority.
+Optional: press M to calibrate. Before motion, fix the camera and show a flat 10 by 7 checkerboard of square cells (9 by 6 inner corners) with white margins. Hold each pose steady until the count advances. Vary position, distance and tilt about both axes for 15 views. Q cancels and exits.
+Enter the actual outer black ArUco square width in mm, excluding white margins. All markers must share that size. Calibration is saved per camera role, device name and capture resolution. Identically named devices can share a profile. Press M to recalibrate after changing camera, zoom, focus or marker size.
+Check known ranges with system/TEST_DISTANCE.cmd and 4X4_50 ID 7 before motion. Use steady lighting and avoid motion blur. Missing measurements are unavailable, never zero. These measurements have not been validated for flight control.
+The ROS 2 /camera/aruco message includes distance_m, xyz_m (right, down, forward), rotation_vector_rad, marker_side_m and reprojection_px for valid poses.

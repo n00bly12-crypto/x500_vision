@@ -2,7 +2,7 @@
 
 English · [한국어](README.ko.md)
 
-X500 Vision runs YOLO11n object detection and ArUco marker detection on the same 640 × 480 webcam frame. After calibration, the preview shows ArUco range and X, Y, Z offsets in meters. Use a laptop camera or USB webcam on Windows. The preview runs on the CPU and can publish detection results to ROS 2 Humble through WSL.
+X500 Vision runs YOLO11n object detection and ArUco marker detection on the same 640 × 480 webcam frame. The live preview immediately estimates ArUco range and X, Y, Z offsets in meters. Use a laptop camera or USB webcam on Windows. The preview runs on the CPU and can publish detection results to ROS 2 Humble through WSL.
 
 **Start here** · [Test without a camera](#try-it-without-a-camera) → [Use a webcam](#use-a-webcam) · [Measure distance](#measure-distance) · [View ROS 2 results](#ros-2-humble)
 
@@ -35,13 +35,20 @@ Press **D** to cycle through marker dictionaries. Press **Q** or **Esc** to exit
 
 ## Measure distance
 
-Use one laptop camera or USB webcam. Each marker must have the same known physical size. YOLO boxes alone do not provide metric range.
+Open either camera launcher to start detection immediately. Use markers of the same physical size. Only ArUco markers receive metric coordinates.
+
+- **ESTIMATED (~)** assumes a 65° horizontal field of view and a 60 mm black square by default. Press **+ / −** in the preview to match the measured outer black edge, excluding white margins. Each step changes the width by 1 mm and saves it for that camera. Use estimates for preview only, never flight control.
+- **CALIBRATED** uses a saved calibration automatically when available. ROS 2 messages identify the method in `range_mode`.
+
+### Optional camera calibration
+
+Press **M** in the preview or use a dedicated calibration launcher below.
 
 1. Show a **10 × 7 checkerboard** of square cells (9 × 6 inner corners) with a white margin on a flat screen. Lock screen rotation. Run [laptop calibration](system/CALIBRATE_LAPTOP.cmd) or [USB calibration](system/CALIBRATE_EXTERNAL_WEBCAM.cmd) from your checkout.
-2. Press **Space** for 15 sharp, distinct views. Cover the center and edges, change distance and tilt the board around both axes. Keep every corner visible. **Q** cancels. OpenCV estimates focal lengths, optical center and lens distortion in the same 640 × 480 processing frame used for detection.
+2. Hold the board still briefly at each angle. The app automatically captures 15 distinct views. Cover the center and edges, change distance and tilt the board around both axes. Keep every corner visible. **Q** cancels. OpenCV estimates focal lengths, optical center and lens distortion in the same 640 × 480 processing frame used for detection.
 3. Display [marker 7](docs/TEST_MARKER_ID_7.png) on your phone. Measure one side from the outside of the black border to the opposite outside edge, excluding white margins. Enter **millimeters** at the console. Keep the displayed size fixed. The checkerboard establishes camera geometry. The measured marker provides metric scale.
 4. Run [TEST_DISTANCE.cmd](system/TEST_DISTANCE.cmd), select **L** or **E**, and enter the straight-line distance from the lens to the marker center in **meters**. In AUTO mode, show ID 7 from 4X4_50. The overlay reports estimated minus reference distance in centimeters. A positive error means the estimate is too long. Repeat at several measured distances and angles.
-5. Use either normal launcher. Profiles live under `%LOCALAPPDATA%\Drone_Object_Aruco` by role, device name and capture resolution. Identically named cameras can share a profile. Repeat calibration when changing camera, optics, zoom or marker size. Without a profile you still get pixel detections.
+5. Use either normal launcher. Profiles live under `%LOCALAPPDATA%\Drone_Object_Aruco` by role, device name and capture resolution. Identically named cameras can share a profile. Repeat calibration when changing camera, optics, zoom or marker size.
 
 ### From pixels to meters
 

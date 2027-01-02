@@ -80,6 +80,8 @@ def preview(frame, packet, fps, mode, state, page=0):
         x,y,u,v = (round(z) for z in item["xyxy_px"])
         cv.rectangle(out,(x,y),(u,v),obj,2,cv.LINE_AA)
         label(out, f"{item['label']} {item['score']:.0%}", x,y,obj)
+    estimated = packet.get("range_mode") == "estimated"
+    prefix = "~" if estimated else ""
     for m in packet["markers"]:
         pts = np.rint(m["corners_px"]).astype(np.int32)
         x,y = np.rint(m["center_px"]).astype(int)
@@ -89,7 +91,7 @@ def preview(frame, packet, fps, mode, state, page=0):
         label(out, f"ID {m['id']}  {m['dictionary']}  ({x},{y})",
               int(pts[:,0].min()),int(pts[:,1].min()),tag)
         if "distance_m" in m:
-            label(out, f"{m['distance_m']:.2f} m", int(pts[:,0].min()),
+            label(out, f"{prefix}{m['distance_m']:.2f} m", int(pts[:,0].min()),
                   max(42,int(pts[:,1].min())+21),tag)
     dark=(34,29,24)
     out = cv.copyMakeBorder(out,34,29,0,PANEL,cv.BORDER_CONSTANT,value=dark)
@@ -111,7 +113,8 @@ def preview(frame, packet, fps, mode, state, page=0):
     tags = sorted(packet["markers"],key=lambda m:(m["id"],m["dictionary"]))
     pages = max(1,(len(tags)+PAGE_SIZE-1)//PAGE_SIZE)
     start = page % pages * PAGE_SIZE
-    txt(f"ArUco markers   {len(tags)}",left,24,tag)
+    txt(f"ArUco  {len(tags)}",left,24,tag)
+    txt(packet.get("range_mode","test").upper(),left+134,24,(60,200,255) if estimated else tag)
     txt("X right   Y down   Z forward  (m)",left,48,muted)
     if not tags:
         txt("No marker in view",left,89)
@@ -120,19 +123,18 @@ def preview(frame, packet, fps, mode, state, page=0):
         cv.line(out,(left,y-22),(W+PANEL-14,y-22),(72,64,54))
         txt(f"ID {m['id']}   {m['dictionary']}",left,y)
         valid = "distance_m" in m
-        txt(f"{m['distance_m']:.2f} m" if valid else "-- m",left+200,y,tag)
+        txt(f"{prefix}{m['distance_m']:.2f} m" if valid else "-- m",left+200,y,tag)
         x,y_px = m["center_px"]
         if valid:
             dx,dy,dz = m["xyz_m"]
             txt(f"X {dx:+.2f}   Y {dy:+.2f}   Z {dz:.2f}",left,y+22,tag)
         else:
-            txt("Calibration needed" if packet.get("range_status")=="Calibrate"
-                else "Range unavailable",left,y+22,muted)
+            txt("Range unavailable",left,y+22,muted)
         detail = f"({x:.0f}, {y_px:.0f}) px"
         if valid and "reference_m" in packet and m["id"]==7 and m["dictionary"]=="4X4_50":
             detail += f"   err {(m['distance_m']-packet['reference_m'])*100:+.1f} cm"
         txt(detail,left,y+43,muted)
-    txt(f"N: next page   {page%pages+1}/{pages}" if pages>1 else "Range from camera center",left,534,muted)
+    txt(f"M: recalibrate   N: page {page%pages+1}/{pages}" if pages>1 else ("65 deg assumed   M: calibrate" if estimated else "M: recalibrate"),left,534,muted)
     return out
 
 
@@ -173,7 +175,7 @@ def main():
     page = 0
     mode = 0
     engines = detectors(MODES[mode])
-    model = None if args.calibrate else Objects()
+    model = Objects()
     if args.check:
         family = cv.aruco.getPredefinedDictionary(cv.aruco.DICT_4X4_50)
         tile = cv.aruco.generateImageMarker(family, 7, 240)
@@ -212,21 +214,27 @@ def main():
                     print(f"Capture {frame.shape[1]}x{frame.shape[0]}; processing 640x480")
                     shape = frame.shape
                     path = distance.profile(args.role,names[index],shape)
+                    method, params = distance.live_profile(path,shape)
                     if args.calibrate:
-                        distance.calibrate(cap,path,frame,normalize)
-                        return
-                    params = distance.load(path)
-                    if args.verify and params is None:
-                        raise RuntimeError("Run the matching calibration launcher first.")
-                    if params is None:
-                        print("No calibration for this camera. Pixel detection only.")
+                        params = distance.setup(cap,path,frame,normalize)
+                        method = "calibrated"
+                        if params is None:
+                            return
+                        # Discard the frame grabbed before interactive setup.
+                        ok, frame = cap.read()
+                        stamp = time.time_ns()
+                        if not ok or frame is None:
+                            raise RuntimeError("Reconnect camera and restart.")
                 if frame.shape != shape:
                     raise RuntimeError("Capture resolution changed. Restart the launcher.")
                 misses=0
                 frame,pkt = process(frame,args.role,stamp,engines,model,pool)
-                pkt["range_status"] = "Calibrate"
                 if params is not None:
+                    pkt["range_mode"] = method
                     pkt["range_status"] = f"{params[2]*1000:g} mm"
+                    if method == "estimated":
+                        pkt["assumed_hfov_deg"] = 65
+                        pkt["range_status"] = "+/- " + pkt["range_status"]
                     for marker in pkt["markers"]:
                         distance.measure(marker,params)
                 if args.verify:
@@ -254,6 +262,19 @@ def main():
                 key=cv.waitKey(1)&255
                 if key in (27,81,113) or cv.getWindowProperty(title,cv.WND_PROP_VISIBLE)<1:
                     break
+                if method == "estimated" and key in (43,61,45,95):
+                    params = distance.adjust_width(path,params,1 if key in (43,61) else -1)
+                if key in (77,109):
+                    cv.destroyWindow(title)
+                    ok, fresh = cap.read()
+                    if not ok or fresh is None or fresh.shape != shape:
+                        raise RuntimeError("Camera stream changed. Restart the launcher.")
+                    updated = distance.setup(cap,path,fresh,normalize)
+                    if updated is not None:
+                        method, params = "calibrated", updated
+                    cv.namedWindow(title,cv.WINDOW_NORMAL | cv.WINDOW_KEEPRATIO)
+                    cv.resizeWindow(title,W+PANEL,H+63)
+                    last = time.perf_counter()
                 if key in (78,110):
                     page += 1
                 if key in (68,100):
