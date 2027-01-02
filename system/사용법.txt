@@ -16,7 +16,7 @@
   차선 모델과 Canny 필터는 사용하지 않습니다. 영상은 저장하지 않습니다.
 
 확인 방법
-  TEST_MARKER_ID_7.png를 다른 화면에 띄우거나 흰 여백까지 인쇄하세요.
+  docs/TEST_MARKER_ID_7.png를 다른 화면에 띄우거나 흰 여백까지 인쇄하세요.
   마커와 물병을 나란히 보여 주고 ID 7과 bottle이 한 화면에 뜨는지 확인합니다.
   D 키로 마커 사전을 바꿉니다. 기본 AUTO는 4X4_50, 5X5_100, 6X6_250, 7X7_50을 검사합니다.
   Q 또는 Esc로 종료합니다. 카메라 창의 X 버튼으로도 종료할 수 있습니다.
@@ -25,6 +25,7 @@ ROS 2 (선택)
   WSL Ubuntu-22.04와 ROS 2 Humble이 있으면 자동으로 object_aruco_camera 노드를 시작합니다.
   ROS 2가 없어도 Windows 탐지 창을 사용할 수 있습니다. 비행 제어 명령은 보내지 않습니다.
   각 토픽은 std_msgs/msg/String 타입으로 JSON을 담습니다. 이미지 자체는 발행하지 않습니다.
+  보정 및 거리 측정 방법은 system/START_HERE.txt를 확인하세요. 유효한 경우 distance_m, xyz_m도 전송됩니다.
   /camera/aruco     markers 배열. dictionary, id, center_px, corners_px
   /camera/objects   objects 배열. class_id, label, score, xyxy_px (왼쪽 위와 오른쪽 아래)
   공통 필드는 camera, read_time_ns (Windows에서 프레임을 읽은 시각), width, height입니다.

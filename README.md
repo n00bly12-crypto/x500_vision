@@ -2,17 +2,17 @@
 
 English · [한국어](README.ko.md)
 
-X500 Vision runs YOLO11n object detection and ArUco marker detection on the same 640 × 480 webcam frame. Use a laptop camera or USB webcam on Windows. The preview runs on the CPU and can publish detection results to ROS 2 Humble through WSL.
+X500 Vision runs YOLO11n object detection and ArUco marker detection on the same 640 × 480 webcam frame. After calibration, the preview shows ArUco range and X, Y, Z offsets in meters. Use a laptop camera or USB webcam on Windows. The preview runs on the CPU and can publish detection results to ROS 2 Humble through WSL.
 
-**Start here** · [Test without a camera](#try-it-without-a-camera) → [Use a webcam](#use-a-webcam) · [View ROS 2 results](#ros-2-humble)
+**Start here** · [Test without a camera](#try-it-without-a-camera) → [Use a webcam](#use-a-webcam) · [Measure distance](#measure-distance) · [View ROS 2 results](#ros-2-humble)
 
 > Use a Git checkout to run the detectors. The ZIP includes the guides, test marker and sample preview.
 
 ## Try it without a camera
 
 1. Install 64-bit Python 3.12 with the Windows `py` launcher. Open the project folder in your Git checkout.
-2. Double-click `TEST_WITHOUT_CAMERA.cmd`. The first run needs internet access to install packages in `%LOCALAPPDATA%\Drone_Object_Aruco\venv`.
-3. Look for `PASS: YOLO11n and test marker ID 7` in the console. The test runs both detectors on the included image and checks the marker ID.
+2. Double-click `system/TEST_WITHOUT_CAMERA.cmd`. The first run needs internet access to install packages in `%LOCALAPPDATA%\Drone_Object_Aruco\venv`.
+3. Look for `PASS: YOLO11n and test marker ID 7` in the console. The test runs both detectors on a marker generated in memory and checks the marker ID.
 
 ### Sample output
 
@@ -29,9 +29,40 @@ Double-click one launcher in the project folder. The app selects the camera by i
 | [LAPTOP_OBJECT_ARUCO.cmd](LAPTOP_OBJECT_ARUCO.cmd) | Built-in camera, with preference for OV02C10 |
 | [EXTERNAL_WEBCAM_OBJECT_ARUCO.cmd](EXTERNAL_WEBCAM_OBJECT_ARUCO.cmd) | USB webcam, with preference for Logitech BRIO |
 
-Show the camera a bottle beside [marker 7](TEST_MARKER_ID_7.png). Keep the white border visible. Blue boxes show object labels and confidence scores. Green outlines show marker IDs and center coordinates in pixels, measured from the top left.
+Show the camera a bottle beside [marker 7](docs/TEST_MARKER_ID_7.png). Keep the white border visible. Blue boxes show object labels and confidence scores. Green outlines show marker IDs and center coordinates in pixels, measured from the top left.
 
 Press **D** to cycle through marker dictionaries. Press **Q** or **Esc** to exit.
+
+## Measure distance
+
+Use one laptop camera or USB webcam. Each marker must have the same known physical size. YOLO boxes alone do not provide metric range.
+
+1. Show a **10 × 7 checkerboard** of square cells (9 × 6 inner corners) with a white margin on a flat screen. Lock screen rotation. Run [laptop calibration](system/CALIBRATE_LAPTOP.cmd) or [USB calibration](system/CALIBRATE_EXTERNAL_WEBCAM.cmd) from your checkout.
+2. Press **Space** for 15 sharp, distinct views. Cover the center and edges, change distance and tilt the board around both axes. Keep every corner visible. **Q** cancels. OpenCV estimates focal lengths, optical center and lens distortion in the same 640 × 480 processing frame used for detection.
+3. Display [marker 7](docs/TEST_MARKER_ID_7.png) on your phone. Measure one side from the outside of the black border to the opposite outside edge, excluding white margins. Enter **millimeters** at the console. Keep the displayed size fixed. The checkerboard establishes camera geometry. The measured marker provides metric scale.
+4. Run [TEST_DISTANCE.cmd](system/TEST_DISTANCE.cmd), select **L** or **E**, and enter the straight-line distance from the lens to the marker center in **meters**. In AUTO mode, show ID 7 from 4X4_50. The overlay reports estimated minus reference distance in centimeters. A positive error means the estimate is too long. Repeat at several measured distances and angles.
+5. Use either normal launcher. Profiles live under `%LOCALAPPDATA%\Drone_Object_Aruco` by role, device name and capture resolution. Identically named cameras can share a profile. Repeat calibration when changing camera, optics, zoom or marker size. Without a profile you still get pixel detections.
+
+### From pixels to meters
+
+For a centered, front-facing square, approximate depth is **Z ≈ f × S / w**. With focal length 600 px, side S = 60 mm = 0.060 m and observed width w = 36 px, Z ≈ 1.00 m. Entering twice the true side doubles every estimated distance. Digital enlargement on a phone changes the physical target size.
+
+[The estimator](system/distance.py) divides millimeters by 1,000. It places the four corners at (±S/2, ±S/2, 0) around the marker center. [OpenCV solvePnP](https://docs.opencv.org/4.x/d5/dae/tutorial_aruco_detection.html) fits their observed pixel locations using calibrated intrinsics and distortion, accounting for tilt. The resulting translation locates the marker center in the camera frame.
+
+| ROS 2 field under `/camera/aruco → markers[]` | Meaning |
+| --- | --- |
+| `xyz_m` | X right, Y down, Z forward along the optical axis, in meters |
+| `distance_m` | Straight-line range √(X² + Y² + Z²) from the optical center |
+| `rotation_vector_rad` | Marker-to-camera Rodrigues rotation vector in radians |
+| `marker_side_m`, `reprojection_px` | Assumed side length and RMS pixel discrepancy after projecting the fitted corners back into the image |
+
+For (0.40, −0.30, 2.00) m the depth is 2 m and range is 2.062 m. Neither directly gives flight altitude for a tilted camera. Converting to a world frame requires camera mounting geometry and vehicle attitude.
+
+The calibration fit must pass sanity checks including RMS ≤ 1 px. A pose requires every edge ≥ 16 px, positive depth, a successful fit and reprojection RMS ≤ 2 px. These filters cannot guarantee accuracy in meters. At 600 px focal length, a 60 mm marker at 4 m spans only about 9 px head-on. Expect missing range at that size. **Missing pose fields mean unknown, never zero.**
+
+### Example simulation trigger
+
+A separate simulator subscriber could mark a waypoint reached when fresh, distinct readings for 4X4_50 ID 7 stay at or below 1.00 m for 0.5 s. Reset the timer on missing, stale or invalid data. Fire once and rearm only after range exceeds 1.15 m to avoid repeated events. For alignment above a marker, check lateral offset separately. These illustrative thresholds need testing. X500 Vision publishes observations and sends no flight commands.
 
 ## ROS 2 Humble
 
@@ -52,8 +83,8 @@ Match messages from the same frame using `camera` and `read_time_ns`, the Window
 
 ## Models and sample
 
-- [YOLO11n](runtime/yolo11n.onnx) runs with a 0.45 confidence threshold across 80 COCO classes. See [model source, export and license](MODEL.md).
-- [Test marker 7](TEST_MARKER_ID_7.png) uses `4X4_50`. The default **AUTO** mode also checks `5X5_100`, `6X6_250` and `7X7_50`.
+- [YOLO11n](system/yolo11n.onnx) runs with a 0.45 confidence threshold across 80 COCO classes. See [model source, export and license](MODEL.md).
+- [Test marker 7](docs/TEST_MARKER_ID_7.png) uses `4X4_50`. The default **AUTO** mode also checks `5X5_100`, `6X6_250` and `7X7_50`.
 
 ## Troubleshooting
 
@@ -68,10 +99,10 @@ Match messages from the same frame using `camera` and `read_time_ns`, the Window
 
 | Path | Role |
 | --- | --- |
-| [TEST_WITHOUT_CAMERA.cmd](TEST_WITHOUT_CAMERA.cmd) | Check the model and marker from the console. |
-| [runtime/run.cmd](runtime/run.cmd) | Prepare the Windows environment and start the selected mode. |
-| [runtime/object_aruco.py](runtime/object_aruco.py) | Run both detectors and draw the preview. |
-| [runtime/markers.py](runtime/markers.py) | Select the camera, detect markers and send results to WSL. |
-| [runtime/ros_bridge.py](runtime/ros_bridge.py) | Publish detection results to ROS 2. |
+| [system/TEST_WITHOUT_CAMERA.cmd](system/TEST_WITHOUT_CAMERA.cmd) | Check the model and marker from the console. |
+| [system/run.cmd](system/run.cmd) | Prepare the Windows environment and start the selected mode. |
+| [system/object_aruco.py](system/object_aruco.py) | Run both detectors and draw the preview. |
+| [system/markers.py](system/markers.py) | Select the camera, detect markers and send results to WSL. |
+| [system/ros_bridge.py](system/ros_bridge.py) | Publish detection results to ROS 2. |
 
 Related projects · [x500_live](https://github.com/n00bly12-crypto/x500_live) · [xytron_vision](https://github.com/n00bly12-crypto/xytron_vision)

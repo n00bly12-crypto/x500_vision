@@ -1,5 +1,6 @@
 """Single-frame YOLO11n + ArUco preview. Windows capture, optional WSL ROS 2."""
 import argparse
+import distance
 import ast
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -83,6 +84,12 @@ def preview(frame, packet, fps, mode, state):
         cv.drawMarker(out,(x,y),(0,225,255),cv.MARKER_CROSS,16,2)
         label(out, f"ID {m['id']}  {m['dictionary']}  ({x},{y})",
               int(pts[:,0].min()),int(pts[:,1].min()),tag)
+        if "distance_m" in m:
+            dx,dy,dz = m["xyz_m"]
+            info = f"{m['distance_m']:.2f} m   X {dx:+.2f}  Y {dy:+.2f}  Z {dz:.2f}"
+            if "reference_m" in packet and m["id"] == 7 and m["dictionary"] == "4X4_50":
+                info += f"  err {(m['distance_m']-packet['reference_m'])*100:+.1f} cm"
+            label(out, info, int(pts[:,0].min()), max(42,int(pts[:,1].min())+21), tag)
     dark=(34,29,24)
     out = cv.copyMakeBorder(out,34,29,0,0,cv.BORDER_CONSTANT,value=dark)
     def txt(s,x,y,color=(240,240,240)):
@@ -94,10 +101,12 @@ def preview(frame, packet, fps, mode, state):
     txt("ROS 2: "+state,10,534)
     txt("D: "+mode,220,534)
     txt("Q / Esc: quit",508,534)
+    if "range_status" in packet:
+        txt(packet["range_status"],350,534,tag)
     return out
 
 
-def process(frame, role, stamp, engines, model, pool):
+def normalize(frame):
     if frame.shape[:2] != (H,W):
         # Some webcams ignore requested modes. Preserve shape and pixel alignment.
         h,w = frame.shape[:2]
@@ -107,6 +116,11 @@ def process(frame, role, stamp, engines, model, pool):
         frame = np.zeros((H,W,3), np.uint8)
         x,y = (W-u)//2,(H-v)//2
         frame[y:y+v,x:x+u] = resized
+    return frame
+
+
+def process(frame, role, stamp, engines, model, pool):
+    frame = normalize(frame)
     inference = pool.submit(model,frame)
     markers = detect(frame,engines)
     packet = dict(camera=role,read_time_ns=stamp,width=W,height=H,
@@ -119,12 +133,21 @@ def main():
     ap.add_argument("role",choices=["laptop","external"])
     ap.add_argument("--probe",action="store_true",help="Read and process 12 frames, without saving or publishing")
     ap.add_argument("--check",action="store_true",help="Run both detectors on the included marker")
+    ap.add_argument("--calibrate", action="store_true")
+    ap.add_argument("--verify", action="store_true")
     args = ap.parse_args()
+    if args.verify:
+        reference = distance.positive("Camera lens to marker 7 center in meters: ")
+        print("Show the 4X4_50 ID 7 marker in AUTO mode. Error = measured minus reference.")
+
     mode = 0
     engines = detectors(MODES[mode])
-    model = Objects()
+    model = None if args.calibrate else Objects()
     if args.check:
-        marker = cv.imdecode(np.fromfile(HERE.parent/"TEST_MARKER_ID_7.png",np.uint8),1)
+        family = cv.aruco.getPredefinedDictionary(cv.aruco.DICT_4X4_50)
+        tile = cv.aruco.generateImageMarker(family, 7, 240)
+        marker = np.full((H, W, 3), 255, np.uint8)
+        marker[120:360, 200:440] = cv.cvtColor(tile, cv.COLOR_GRAY2BGR)
         with ThreadPoolExecutor(1) as pool:
             frame,pkt = process(marker,args.role,time.time_ns(),engines,model,pool)
         assert [m["id"] for m in pkt["markers"]] == [7]
@@ -156,8 +179,27 @@ def main():
                     continue
                 if n == 0:
                     print(f"Capture {frame.shape[1]}x{frame.shape[0]}; processing 640x480")
+                    shape = frame.shape
+                    path = distance.profile(args.role,names[index],shape)
+                    if args.calibrate:
+                        distance.calibrate(cap,path,frame,normalize)
+                        return
+                    params = distance.load(path)
+                    if args.verify and params is None:
+                        raise RuntimeError("Run the matching calibration launcher first.")
+                    if params is None:
+                        print("No calibration for this camera. Pixel detection only.")
+                if frame.shape != shape:
+                    raise RuntimeError("Capture resolution changed. Restart the launcher.")
                 misses=0
                 frame,pkt = process(frame,args.role,stamp,engines,model,pool)
+                pkt["range_status"] = "Calibrate"
+                if params is not None:
+                    pkt["range_status"] = f"{params[2]*1000:g} mm"
+                    for marker in pkt["markers"]:
+                        distance.measure(marker,params)
+                if args.verify:
+                    pkt["reference_m"] = reference
                 now=time.perf_counter()
                 n+=1
                 if n==1:

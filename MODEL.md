@@ -1,6 +1,6 @@
 # YOLO11n model
 
-`runtime/yolo11n.onnx` is an ONNX conversion of the [upstream Ultralytics YOLO11n checkpoint](https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt). The model and its upstream implementation are provided by Ultralytics under the [GNU Affero General Public License v3](LICENSE-YOLO11n.txt). Upstream source for the export is available in [Ultralytics v8.3.230](https://github.com/ultralytics/ultralytics/tree/v8.3.230).
+`system/yolo11n.onnx` is an ONNX conversion of the [upstream Ultralytics YOLO11n checkpoint](https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt). The model and its upstream implementation are provided by Ultralytics under the [GNU Affero General Public License v3](LICENSE-YOLO11n.txt). Upstream source for the export is available in [Ultralytics v8.3.230](https://github.com/ultralytics/ultralytics/tree/v8.3.230).
 
 Original checkpoint SHA-256
 
@@ -21,4 +21,4 @@ python -m pip install ultralytics==8.3.230 torch==2.8.0 torchvision==0.23.0 onnx
 python -c "from ultralytics import YOLO; YOLO('yolo11n.pt').export(format='onnx', imgsz=(480,640), batch=1, simplify=False, dynamic=False, opset=17, device='cpu')"
 ```
 
-Copy the resulting `yolo11n.onnx` into `runtime` to try a fresh export. This extra Python environment is only needed to regenerate the model.
+Copy the resulting `yolo11n.onnx` into `system` to try a fresh export. This extra Python environment is only needed to regenerate the model.

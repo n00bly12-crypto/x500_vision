@@ -1,7 +1,7 @@
 @echo off
 setlocal
 pushd "%~dp0" || exit /b 1
-call runtime\run.cmd laptop %*
+call system\run.cmd laptop %*
 set "result=%errorlevel%"
 popd
 exit /b %result%
