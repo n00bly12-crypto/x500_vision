@@ -64,6 +64,8 @@ The calibration fit must pass sanity checks including RMS ≤ 1 px. A pose requi
 
 A separate simulator subscriber could mark a waypoint reached when fresh, distinct readings for 4X4_50 ID 7 stay at or below 1.00 m for 0.5 s. Reset the timer on missing, stale or invalid data. Fire once and rearm only after range exceeds 1.15 m to avoid repeated events. For alignment above a marker, check lateral offset separately. These illustrative thresholds need testing. X500 Vision publishes observations and sends no flight commands.
 
+The live panel lists each ArUco ID, range, camera X/Y/Z in meters and pixel center. Press **N** for the next six markers. A dash means no valid measurement.
+
 ## ROS 2 Humble
 
 With ROS 2 Humble installed in the `Ubuntu-22.04` WSL distribution, the live launcher starts the `/object_aruco_camera` node. When the preview shows **ROS 2: online**, run these commands in Ubuntu.

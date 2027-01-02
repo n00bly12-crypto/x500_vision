@@ -69,7 +69,11 @@ def label(frame, s, x, y, bgr):
     cv.putText(frame,s,(x+5,y-4),font,size,(22,25,26),1,cv.LINE_AA)
 
 
-def preview(frame, packet, fps, mode, state):
+PANEL = 308
+PAGE_SIZE = 6
+
+
+def preview(frame, packet, fps, mode, state, page=0):
     obj, tag = (255,199,65), (95,240,125)
     out = frame.copy()
     for item in packet["objects"]:
@@ -85,13 +89,10 @@ def preview(frame, packet, fps, mode, state):
         label(out, f"ID {m['id']}  {m['dictionary']}  ({x},{y})",
               int(pts[:,0].min()),int(pts[:,1].min()),tag)
         if "distance_m" in m:
-            dx,dy,dz = m["xyz_m"]
-            info = f"{m['distance_m']:.2f} m   X {dx:+.2f}  Y {dy:+.2f}  Z {dz:.2f}"
-            if "reference_m" in packet and m["id"] == 7 and m["dictionary"] == "4X4_50":
-                info += f"  err {(m['distance_m']-packet['reference_m'])*100:+.1f} cm"
-            label(out, info, int(pts[:,0].min()), max(42,int(pts[:,1].min())+21), tag)
+            label(out, f"{m['distance_m']:.2f} m", int(pts[:,0].min()),
+                  max(42,int(pts[:,1].min())+21),tag)
     dark=(34,29,24)
-    out = cv.copyMakeBorder(out,34,29,0,0,cv.BORDER_CONSTANT,value=dark)
+    out = cv.copyMakeBorder(out,34,29,0,PANEL,cv.BORDER_CONSTANT,value=dark)
     def txt(s,x,y,color=(240,240,240)):
         cv.putText(out,s,(x,y),cv.FONT_HERSHEY_SIMPLEX,.49,color,1,cv.LINE_AA)
     txt(packet["camera"].upper()+"  640x480",10,23)
@@ -103,6 +104,35 @@ def preview(frame, packet, fps, mode, state):
     txt("Q / Esc: quit",508,534)
     if "range_status" in packet:
         txt(packet["range_status"],350,534,tag)
+    # Draw outside the source frame. Measurements always refer to 640 x 480.
+    muted = (186,176,164)
+    left = W+14
+    cv.rectangle(out,(W,0),(W+PANEL-1,H+62),(40,34,28),-1)
+    tags = sorted(packet["markers"],key=lambda m:(m["id"],m["dictionary"]))
+    pages = max(1,(len(tags)+PAGE_SIZE-1)//PAGE_SIZE)
+    start = page % pages * PAGE_SIZE
+    txt(f"ArUco markers   {len(tags)}",left,24,tag)
+    txt("X right   Y down   Z forward  (m)",left,48,muted)
+    if not tags:
+        txt("No marker in view",left,89)
+    for i,m in enumerate(tags[start:start+PAGE_SIZE]):
+        y = 83+76*i
+        cv.line(out,(left,y-22),(W+PANEL-14,y-22),(72,64,54))
+        txt(f"ID {m['id']}   {m['dictionary']}",left,y)
+        valid = "distance_m" in m
+        txt(f"{m['distance_m']:.2f} m" if valid else "-- m",left+200,y,tag)
+        x,y_px = m["center_px"]
+        if valid:
+            dx,dy,dz = m["xyz_m"]
+            txt(f"X {dx:+.2f}   Y {dy:+.2f}   Z {dz:.2f}",left,y+22,tag)
+        else:
+            txt("Calibration needed" if packet.get("range_status")=="Calibrate"
+                else "Range unavailable",left,y+22,muted)
+        detail = f"({x:.0f}, {y_px:.0f}) px"
+        if valid and "reference_m" in packet and m["id"]==7 and m["dictionary"]=="4X4_50":
+            detail += f"   err {(m['distance_m']-packet['reference_m'])*100:+.1f} cm"
+        txt(detail,left,y+43,muted)
+    txt(f"N: next page   {page%pages+1}/{pages}" if pages>1 else "Range from camera center",left,534,muted)
     return out
 
 
@@ -140,6 +170,7 @@ def main():
         reference = distance.positive("Camera lens to marker 7 center in meters: ")
         print("Show the 4X4_50 ID 7 marker in AUTO mode. Error = measured minus reference.")
 
+    page = 0
     mode = 0
     engines = detectors(MODES[mode])
     model = None if args.calibrate else Objects()
@@ -216,13 +247,15 @@ def main():
                     continue
                 if bridge is None:
                     cv.namedWindow(title,cv.WINDOW_NORMAL | cv.WINDOW_KEEPRATIO)
-                    cv.resizeWindow(title,W,H+63)
+                    cv.resizeWindow(title,W+PANEL,H+63)
                     bridge=Bridge()
                 bridge.submit(pkt)
-                cv.imshow(title,preview(frame,pkt,fps,MODES[mode],bridge.state))
+                cv.imshow(title,preview(frame,pkt,fps,MODES[mode],bridge.state,page))
                 key=cv.waitKey(1)&255
                 if key in (27,81,113) or cv.getWindowProperty(title,cv.WND_PROP_VISIBLE)<1:
                     break
+                if key in (78,110):
+                    page += 1
                 if key in (68,100):
                     mode=(mode+1)%len(MODES)
                     engines=detectors(MODES[mode])
