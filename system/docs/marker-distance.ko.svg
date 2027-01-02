@@ -1,29 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="434" viewBox="0 0 900 434" role="img" aria-labelledby="title desc">
-<title id="title">카메라에서 마커까지의 거리</title><desc id="desc">카메라가 수직 아래를 볼 때 깊이 4 m, 수평 거리 1 m, 직선거리 4.12 m</desc>
-<rect width="900" height="434" rx="16" fill="#101c2b"/>
-<g font-family="Arial,Malgun Gothic,Noto Sans CJK KR,sans-serif" fill="#edf5ff">
-<text x="36" y="44" font-size="25" font-weight="bold">카메라에서 마커까지의 거리</text>
-<text x="36" y="75" font-size="17" fill="#b3c6db">수직 하향 카메라 · 평평한 지면</text>
-<path d="M36 364H414" stroke="#708498" stroke-width="2"/>
-<path d="M198 104V364" stroke="#67c6ff" stroke-width="3" stroke-dasharray="8 5"/>
-<path d="M198 350H212V364" fill="none" stroke="#b3c6db" stroke-width="2"/>
-<path d="M198 364H263" stroke="#ffca70" stroke-width="5"/>
-<path d="M198 104L263 364" stroke="#55e1bc" stroke-width="4"/>
-<circle cx="198" cy="104" r="7" fill="white"/>
-<circle cx="263" cy="364" r="7" fill="#55e1bc"/>
-<g font-size="18">
-<text x="216" y="110">카메라 중심</text>
-<text x="180" y="240" text-anchor="end" fill="#67c6ff">Z = 4.00 m</text>
-<text x="248" y="240" fill="#55e1bc">D ≈ 4.12 m</text>
-<text x="278" y="351">마커 중심</text>
-<text x="230" y="397" text-anchor="middle" fill="#ffca70">R = 1.00 m</text>
-</g>
-<path d="M442 98V395" stroke="#34465d"/>
-<g font-size="19">
-<text x="480" y="126" fill="#67c6ff">광축 방향 깊이</text>
-<text x="480" y="164" font-size="26">Z = 4.00 m</text>
-<text x="480" y="226" fill="#ffca70">광축에서 벗어난 거리</text>
-<text x="480" y="264" font-size="26">R = √(X² + Y²) = 1.00 m</text>
-<text x="480" y="326" fill="#55e1bc">카메라와 마커 사이의 직선거리</text>
-<text x="480" y="364" font-size="26">D = √(R² + Z²) ≈ 4.12 m</text>
-</g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="432" viewBox="0 0 980 432" role="img" aria-labelledby="title desc">
+<title id="title">X500 Vision · 미터 단위 좌표 읽기</title>
+<desc id="desc">하방 카메라의 깊이는 4 m, 수평 오차는 1 m, 직선거리는 4.12 m입니다.</desc>
+<rect width="980" height="432" fill="white"/>
+<g font-family="D2Coding,Consolas,Malgun Gothic,monospace" font-size="17" fill="#202020">
+<text x="26" y="40" text-anchor="start" font-size="24" font-weight="700" fill="#202020">X500 Vision</text>
+<text x="192" y="40" text-anchor="start" font-size="16" font-weight="400" fill="#565656">미터 단위 좌표 읽기</text>
+<text x="954" y="40" text-anchor="end" font-size="15" font-weight="400" fill="#565656">하방 카메라 / 수평 지면</text>
+<path d="M26 59H954 M26 378H954 M430 80V357" stroke="#ccc" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<path d="M51 310H398" stroke="#aaa" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<path d="M188 94V310" stroke="#284e65" stroke-width="3" stroke-dasharray="7 5" fill="none"/>
+<path d="M188 297H201V310" stroke="#999" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<path d="M188 310H242" stroke="#83512f" stroke-width="4" stroke-dasharray="none" fill="none"/>
+<path d="M188 94L242 310" stroke="#316548" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<circle cx="188" cy="94" r="5" fill="#202020"/><circle cx="242" cy="310" r="5" fill="#316548"/>
+<text x="204" y="100" text-anchor="start" font-size="17" font-weight="400" fill="#202020">카메라 중심</text>
+<text x="168" y="208" text-anchor="end" font-size="17" font-weight="700" fill="#284e65">Z = 4.00 m</text>
+<text x="235" y="208" text-anchor="start" font-size="17" font-weight="700" fill="#316548">D ≈ 4.12 m</text>
+<text x="256" y="299" text-anchor="start" font-size="17" font-weight="400" fill="#202020">마커 중심</text>
+<text x="215" y="344" text-anchor="middle" font-size="17" font-weight="700" fill="#83512f">R = 1.00 m</text>
+<path d="M456 168H954 M456 251H954" stroke="#ddd" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="464" y="111" text-anchor="start" font-size="18" font-weight="700" fill="#284e65">깊이</text>
+<text x="464" y="141" text-anchor="start" font-size="17" font-weight="400" fill="#565656">Z</text>
+<text x="945" y="128" text-anchor="end" font-size="24" font-weight="700" fill="#284e65">4.00 m</text>
+<text x="464" y="195" text-anchor="start" font-size="18" font-weight="700" fill="#83512f">수평 오차</text>
+<text x="464" y="225" text-anchor="start" font-size="17" font-weight="400" fill="#565656">R = √(X² + Y²)</text>
+<text x="945" y="212" text-anchor="end" font-size="24" font-weight="700" fill="#83512f">1.00 m</text>
+<text x="464" y="279" text-anchor="start" font-size="18" font-weight="700" fill="#316548">직선거리</text>
+<text x="464" y="309" text-anchor="start" font-size="17" font-weight="400" fill="#565656">D = √(R² + Z²)</text>
+<text x="945" y="296" text-anchor="end" font-size="24" font-weight="700" fill="#316548">4.12 m</text>
+<text x="26" y="410" text-anchor="start" font-size="16" font-weight="400" fill="#565656">예시   X = +0.60 m    Y = +0.80 m    Z = 4.00 m</text>
+<text x="954" y="410" text-anchor="end" font-size="16" font-weight="400" fill="#565656">X 오른쪽 / Y 아래쪽 / Z 전방</text>
+</g></svg>
