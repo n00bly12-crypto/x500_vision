@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="434" viewBox="0 0 900 434" role="img" aria-labelledby="title desc">
+<title id="title">카메라에서 마커까지의 거리</title><desc id="desc">카메라가 수직 아래를 볼 때 깊이 4 m, 수평 거리 1 m, 직선거리 4.12 m</desc>
+<rect width="900" height="434" rx="16" fill="#101c2b"/>
+<g font-family="Arial,Malgun Gothic,Noto Sans CJK KR,sans-serif" fill="#edf5ff">
+<text x="36" y="44" font-size="25" font-weight="bold">카메라에서 마커까지의 거리</text>
+<text x="36" y="75" font-size="17" fill="#b3c6db">수직 하향 카메라 · 평평한 지면</text>
+<path d="M36 364H414" stroke="#708498" stroke-width="2"/>
+<path d="M198 104V364" stroke="#67c6ff" stroke-width="3" stroke-dasharray="8 5"/>
+<path d="M198 350H212V364" fill="none" stroke="#b3c6db" stroke-width="2"/>
+<path d="M198 364H263" stroke="#ffca70" stroke-width="5"/>
+<path d="M198 104L263 364" stroke="#55e1bc" stroke-width="4"/>
+<circle cx="198" cy="104" r="7" fill="white"/>
+<circle cx="263" cy="364" r="7" fill="#55e1bc"/>
+<g font-size="18">
+<text x="216" y="110">카메라 중심</text>
+<text x="180" y="240" text-anchor="end" fill="#67c6ff">Z = 4.00 m</text>
+<text x="248" y="240" fill="#55e1bc">D ≈ 4.12 m</text>
+<text x="278" y="351">마커 중심</text>
+<text x="230" y="397" text-anchor="middle" fill="#ffca70">R = 1.00 m</text>
+</g>
+<path d="M442 98V395" stroke="#34465d"/>
+<g font-size="19">
+<text x="480" y="126" fill="#67c6ff">광축 방향 깊이</text>
+<text x="480" y="164" font-size="26">Z = 4.00 m</text>
+<text x="480" y="226" fill="#ffca70">광축에서 벗어난 거리</text>
+<text x="480" y="264" font-size="26">R = √(X² + Y²) = 1.00 m</text>
+<text x="480" y="326" fill="#55e1bc">카메라와 마커 사이의 직선거리</text>
+<text x="480" y="364" font-size="26">D = √(R² + Z²) ≈ 4.12 m</text>
+</g></g></svg>

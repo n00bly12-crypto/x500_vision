@@ -56,7 +56,23 @@ For a centered, front-facing square, approximate depth is **Z ≈ f × S / w**. 
 | `rotation_vector_rad` | Marker-to-camera Rodrigues rotation vector in radians |
 | `marker_side_m`, `reprojection_px` | Assumed side length and RMS pixel discrepancy after projecting the fitted corners back into the image |
 
-For (0.40, −0.30, 2.00) m the depth is 2 m and range is 2.062 m. Neither directly gives flight altitude for a tilted camera. Converting to a world frame requires camera mounting geometry and vehicle attitude.
+### Reading metric coordinates
+
+The camera center is the origin. X points right, Y down in the image and Z forward through the lens. All three are in meters.
+
+![A camera points straight down. Depth is 4 m and horizontal offset is 1 m, giving a 4.12 m range.](docs/marker-distance.svg)
+
+For a camera pointing straight down at level ground, **R** is the horizontal offset and **Z** is the camera height above the marker plane. **D** is the range shown beside the marker ID.
+
+$$
+R = \sqrt{X^2 + Y^2} = \sqrt{0.60^2 + 0.80^2} = 1.00\,\mathrm{m}
+$$
+
+$$
+D = \sqrt{X^2 + Y^2 + Z^2} = \sqrt{1^2 + 4^2} = \sqrt{17}\,\mathrm{m} \approx 4.12\,\mathrm{m}
+$$
+
+At (X, Y, Z) = (0.60, 0.80, 4.00) m, the marker is **1 m off center** even though the range is **4.12 m**. For alignment, use R and the signs of X and Y. If the camera tilts, transform the coordinates into the ground frame before interpreting horizontal distance or height.
 
 The calibration fit must pass sanity checks including RMS ≤ 1 px. A pose requires every edge ≥ 16 px, positive depth, a successful fit and reprojection RMS ≤ 2 px. These filters cannot guarantee accuracy in meters. At 600 px focal length, a 60 mm marker at 4 m spans only about 9 px head-on. Expect missing range at that size. **Missing pose fields mean unknown, never zero.**
 

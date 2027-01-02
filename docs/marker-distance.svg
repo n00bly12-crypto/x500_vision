@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="434" viewBox="0 0 900 434" role="img" aria-labelledby="title desc">
+<title id="title">Camera-to-marker distance</title><desc id="desc">A camera points straight down. Depth is 4 m and horizontal offset is 1 m, giving a 4.12 m range.</desc>
+<rect width="900" height="434" rx="16" fill="#101c2b"/>
+<g font-family="Arial,Malgun Gothic,Noto Sans CJK KR,sans-serif" fill="#edf5ff">
+<text x="36" y="44" font-size="25" font-weight="bold">Camera-to-marker distance</text>
+<text x="36" y="75" font-size="17" fill="#b3c6db">Vertical camera • level ground</text>
+<path d="M36 364H414" stroke="#708498" stroke-width="2"/>
+<path d="M198 104V364" stroke="#67c6ff" stroke-width="3" stroke-dasharray="8 5"/>
+<path d="M198 350H212V364" fill="none" stroke="#b3c6db" stroke-width="2"/>
+<path d="M198 364H263" stroke="#ffca70" stroke-width="5"/>
+<path d="M198 104L263 364" stroke="#55e1bc" stroke-width="4"/>
+<circle cx="198" cy="104" r="7" fill="white"/>
+<circle cx="263" cy="364" r="7" fill="#55e1bc"/>
+<g font-size="18">
+<text x="216" y="110">Camera center</text>
+<text x="180" y="240" text-anchor="end" fill="#67c6ff">Z = 4.00 m</text>
+<text x="248" y="240" fill="#55e1bc">D ≈ 4.12 m</text>
+<text x="278" y="351">Marker center</text>
+<text x="230" y="397" text-anchor="middle" fill="#ffca70">R = 1.00 m</text>
+</g>
+<path d="M442 98V395" stroke="#34465d"/>
+<g font-size="19">
+<text x="480" y="126" fill="#67c6ff">Depth along the optical axis</text>
+<text x="480" y="164" font-size="26">Z = 4.00 m</text>
+<text x="480" y="226" fill="#ffca70">Offset from the optical axis</text>
+<text x="480" y="264" font-size="26">R = √(X² + Y²) = 1.00 m</text>
+<text x="480" y="326" fill="#55e1bc">Straight-line range</text>
+<text x="480" y="364" font-size="26">D = √(R² + Z²) ≈ 4.12 m</text>
+</g></g></svg>
