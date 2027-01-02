@@ -88,7 +88,7 @@ For a centered, front-facing square, approximate depth is **Z ≈ f × S / w**. 
 
 The camera center is the origin. X points right, Y down in the image and Z forward through the lens. All three are in meters.
 
-![A camera points straight down. Depth is 4 m and horizontal offset is 1 m, giving a 4.12 m range.](system/docs/marker-distance.svg)
+![A camera points straight down. Depth is 4 m and horizontal offset is 1 m, giving a 4.12 m range.](system/docs/x500-vision-metric-coordinates.en.svg)
 
 For a camera pointing straight down at level ground, **R** is the horizontal offset and **Z** is the camera height above the marker plane. **D** is the range shown beside the marker ID.
 
