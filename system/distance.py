@@ -9,6 +9,9 @@ import numpy as np
 BOARD = (9, 6)
 COUNT = 15
 
+# Outer black edges in metres, from the stacked X500 Live v0.7.0 field.
+FIELD_SIDES = {1: .50, 2: .50, 3: .50, 4: .50, 5: .70, 6: .70}
+
 
 def profile(role, name, shape):
     key = hashlib.sha256(f"{role}/{name}/{shape[:2]}".encode()).hexdigest()[:20]
@@ -33,7 +36,7 @@ def positive(prompt, default=""):
         print("Enter a positive number.")
 
 
-def live_profile(path, shape):
+def live_profile(path, shape, field=False):
     """Start immediately. Use measured geometry when available."""
     saved = load(path)
     if saved is not None:
@@ -48,7 +51,8 @@ def live_profile(path, shape):
     h, w = shape[:2]
     f = w * min(640/w, 480/h) / (2*np.tan(np.deg2rad(65/2)))
     K = np.array([[f,0.,319.5],[0.,f,239.5],[0.,0.,1.]])
-    print(f"ESTIMATED | assumed horizontal FOV 65 degrees | marker {width} mm | +/- adjusts width")
+    if not field:
+        print(f"ESTIMATED | assumed horizontal FOV 65 degrees | marker {width} mm | +/- adjusts width")
     return "estimated", (K, np.zeros(5), width/1000)
 
 
@@ -124,7 +128,7 @@ def calibrate(cap, path, first, normalize):
             raise RuntimeError("Camera stream changed. Restart calibration.")
     rms, K, D = fit(samples)
     cv.destroyWindow(title)
-    side = positive("Actual black marker edge in mm (exclude white margin): ") / 1000
+    side = positive("Practice marker black edge in mm (exclude white margin): ") / 1000
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp.npz")
     np.savez(tmp, K=K, D=D, side=side)
@@ -134,8 +138,12 @@ def calibrate(cap, path, first, normalize):
     return K, D, side
 
 
-def measure(marker, params):
+def measure(marker, params, field=False):
     K, D, side = params
+    if field:
+        if marker["dictionary"] != "4X4_50" or marker["id"] not in FIELD_SIDES:
+            return
+        side = FIELD_SIDES[marker["id"]]
     a = side/2
     square = np.array([[-a,a,0],[a,a,0],[a,-a,0],[-a,-a,0]])
     pixels = np.array(marker["corners_px"], dtype=float)

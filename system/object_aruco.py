@@ -16,6 +16,7 @@ from pygrabber.dshow_graph import FilterGraph
 from markers import Bridge, MODES, choose, detect, detectors
 
 HERE = Path(__file__).resolve().parent
+VERSION = "0.1.0"
 W, H = 640, 480
 CONFIDENCE, IOU = 0.45, 0.70
 cv.setNumThreads(1)
@@ -102,9 +103,12 @@ def preview(frame, packet, fps, mode, state, page=0):
     txt(f"ArUco  {len(packet['markers'])}",353,23,tag)
     txt(f"{fps:.1f} FPS",528,23)
     txt("ROS 2: "+state,10,534)
-    txt("D: "+mode,220,534)
+    if packet.get("marker_profile") == "field":
+        txt(packet["range_status"],205,534,tag)
+    else:
+        txt("D: "+mode,220,534)
     txt("Q / Esc: quit",508,534)
-    if "range_status" in packet:
+    if "range_status" in packet and packet["marker_profile"] != "field":
         txt(packet["range_status"],350,534,tag)
     # Draw outside the source frame. Measurements always refer to 640 x 480.
     muted = (186,176,164)
@@ -131,7 +135,7 @@ def preview(frame, packet, fps, mode, state, page=0):
         else:
             txt("Range unavailable",left,y+22,muted)
         detail = f"({x:.0f}, {y_px:.0f}) px"
-        if valid and "reference_m" in packet and m["id"]==7 and m["dictionary"]=="4X4_50":
+        if valid and "reference_m" in packet and m["id"]==packet["reference_id"] and m["dictionary"]=="4X4_50":
             detail += f"   err {(m['distance_m']-packet['reference_m'])*100:+.1f} cm"
         txt(detail,left,y+43,muted)
     txt(f"M: recalibrate   N: page {page%pages+1}/{pages}" if pages>1 else ("65 deg assumed   M: calibrate" if estimated else "M: recalibrate"),left,534,muted)
@@ -160,32 +164,55 @@ def process(frame, role, stamp, engines, model, pool):
     return frame,packet
 
 
+def apply_profile(pkt, method, params, field=False):
+    pkt["marker_profile"] = "field" if field else "practice"
+    pkt["range_mode"] = method
+    if method == "estimated":
+        pkt["assumed_hfov_deg"] = 65
+    if field:
+        pkt["range_status"] = "FIELD 1-4: 500 mm | 5-6: 700 mm"
+    else:
+        prefix = "+/- " if method == "estimated" else ""
+        pkt["range_status"] = f"{prefix}{params[2]*1000:g} mm"
+    for marker in pkt["markers"]:
+        distance.measure(marker, params, field)
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--version", action="version", version="X500 Vision v" + VERSION)
+    ap.add_argument("--field", action="store_true", help="Use the stacked X500 Live field (4X4_50 IDs 1 to 6)")
+    ap.add_argument("--marker-id", type=int, help="Reference ID for --verify (default 7 in practice, 1 in field)")
     ap.add_argument("role",choices=["laptop","external"])
     ap.add_argument("--probe",action="store_true",help="Read and process 12 frames, without saving or publishing")
-    ap.add_argument("--check",action="store_true",help="Run both detectors on the included marker")
+    ap.add_argument("--check",action="store_true",help="Run both detectors on the generated marker")
     ap.add_argument("--calibrate", action="store_true")
     ap.add_argument("--verify", action="store_true")
     args = ap.parse_args()
+    if args.marker_id is not None and not args.verify:
+        ap.error("--marker-id requires --verify")
+    ref_id = args.marker_id if args.marker_id is not None else (1 if args.field else 7)
+    if ref_id not in (distance.FIELD_SIDES if args.field else (7,)):
+        ap.error("Use ID 1 to 6 in field mode or 7 in practice")
     if args.verify:
-        reference = distance.positive("Camera lens to marker 7 center in meters: ")
-        print("Show the 4X4_50 ID 7 marker in AUTO mode. Error = measured minus reference.")
+        reference = distance.positive(f"Camera optical center to marker {ref_id} center in meters: ")
+        print(f"Show 4X4_50 ID {ref_id}. Error = displayed range minus reference.")
 
     page = 0
     mode = 0
-    engines = detectors(MODES[mode])
+    modes = ["4X4_50"] if args.field else MODES
+    engines = detectors(modes[mode])
     model = Objects()
     if args.check:
         family = cv.aruco.getPredefinedDictionary(cv.aruco.DICT_4X4_50)
-        tile = cv.aruco.generateImageMarker(family, 7, 240)
+        tile = cv.aruco.generateImageMarker(family, ref_id, 240)
         marker = np.full((H, W, 3), 255, np.uint8)
         marker[120:360, 200:440] = cv.cvtColor(tile, cv.COLOR_GRAY2BGR)
         with ThreadPoolExecutor(1) as pool:
             frame,pkt = process(marker,args.role,time.time_ns(),engines,model,pool)
-        assert [m["id"] for m in pkt["markers"]] == [7]
-        preview(frame,pkt,0,"AUTO","test")
-        print("PASS: YOLO11n and test marker ID 7")
+        assert [m["id"] for m in pkt["markers"]] == [ref_id]
+        preview(frame,pkt,0,modes[mode],"test")
+        print(f"PASS: YOLO11n and test marker ID {ref_id}")
         return
     names = FilterGraph().get_input_devices()
     index = choose(args.role,names)
@@ -214,7 +241,7 @@ def main():
                     print(f"Capture {frame.shape[1]}x{frame.shape[0]}; processing 640x480")
                     shape = frame.shape
                     path = distance.profile(args.role,names[index],shape)
-                    method, params = distance.live_profile(path,shape)
+                    method, params = distance.live_profile(path,shape,args.field)
                     if args.calibrate:
                         params = distance.setup(cap,path,frame,normalize)
                         method = "calibrated"
@@ -229,16 +256,12 @@ def main():
                     raise RuntimeError("Capture resolution changed. Restart the launcher.")
                 misses=0
                 frame,pkt = process(frame,args.role,stamp,engines,model,pool)
-                if params is not None:
-                    pkt["range_mode"] = method
-                    pkt["range_status"] = f"{params[2]*1000:g} mm"
-                    if method == "estimated":
-                        pkt["assumed_hfov_deg"] = 65
-                        pkt["range_status"] = "+/- " + pkt["range_status"]
-                    for marker in pkt["markers"]:
-                        distance.measure(marker,params)
+                apply_profile(pkt, method, params, args.field)
+                if n == 0:
+                    print(method.upper(), pkt["marker_profile"], pkt["range_status"])
                 if args.verify:
                     pkt["reference_m"] = reference
+                    pkt["reference_id"] = ref_id
                 now=time.perf_counter()
                 n+=1
                 if n==1:
@@ -248,7 +271,7 @@ def main():
                     fps=instant if n==2 else .85*fps+.15*instant
                     last=now
                 if args.probe:
-                    preview(frame,pkt,fps,MODES[mode],"test")
+                    preview(frame,pkt,fps,modes[mode],"test")
                     if n>=12:
                         print(f"PASS: both detectors on {n} frames; {(n-1)/(now-start):.1f} FPS after first frame")
                         break
@@ -258,11 +281,11 @@ def main():
                     cv.resizeWindow(title,W+PANEL,H+63)
                     bridge=Bridge()
                 bridge.submit(pkt)
-                cv.imshow(title,preview(frame,pkt,fps,MODES[mode],bridge.state,page))
+                cv.imshow(title,preview(frame,pkt,fps,modes[mode],bridge.state,page))
                 key=cv.waitKey(1)&255
                 if key in (27,81,113) or cv.getWindowProperty(title,cv.WND_PROP_VISIBLE)<1:
                     break
-                if method == "estimated" and key in (43,61,45,95):
+                if not args.field and method == "estimated" and key in (43,61,45,95):
                     params = distance.adjust_width(path,params,1 if key in (43,61) else -1)
                 if key in (77,109):
                     cv.destroyWindow(title)
@@ -277,9 +300,9 @@ def main():
                     last = time.perf_counter()
                 if key in (78,110):
                     page += 1
-                if key in (68,100):
-                    mode=(mode+1)%len(MODES)
-                    engines=detectors(MODES[mode])
+                if not args.field and key in (68,100):
+                    mode=(mode+1)%len(modes)
+                    engines=detectors(modes[mode])
     finally:
         cap.release()
         cv.destroyAllWindows()

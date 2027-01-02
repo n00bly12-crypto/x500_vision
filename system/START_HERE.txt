@@ -1,4 +1,17 @@
-﻿# X500 Vision | 카메라 보정 및 자동 거리 측정
+﻿X500 Vision v0.1.0 | Practice / 연습 · Field / 경기장
+Default practice uses one width for all tags. The calibration width prompt always sets the practice size.
+기본 연습 모드는 모든 마커에 한 가지 크기를 사용합니다. 보정 시 입력하는 길이는 연습용입니다.
+PowerShell
+  .\LAPTOP_OBJECT_ARUCO.cmd --field
+  .\EXTERNAL_WEBCAM_OBJECT_ARUCO.cmd --field
+  .\system\TEST_DISTANCE.cmd --field --marker-id 5
+Field / 경기장 · 4X4_50 · ID 1–4 = 500 mm · ID 5–6 = 700 mm
+Fixed sizes, D and +/- disabled. Unknown IDs have no range. Vision supplies camera calibration in both modes.
+경기장에서는 D와 +/-가 비활성화되고 다른 ID의 거리는 생략됩니다. 두 모드 모두 Vision의 카메라 보정값을 사용합니다.
+ROS 2 · marker_profile (practice/field), range_mode (estimated/calibrated)
+
+Practice / 연습
+# X500 Vision | 카메라 보정 및 자동 거리 측정
 
 1. 내장 카메라는 LAPTOP_OBJECT_ARUCO.cmd, USB 웹캠은 EXTERNAL_WEBCAM_OBJECT_ARUCO.cmd를 실행합니다.
 2. 실행 즉시 거리와 X/Y/Z(m)를 표시합니다. 보정값이 없으면 ESTIMATED(수평 화각 65도, 기본 마커 한 변 60 mm)를 표시합니다. 영상 창에서 + 또는 -를 눌러 흰 여백을 제외한 검은 변의 실측 길이에 맞추세요. 1 mm씩 변경되며 자동 저장됩니다. 추정값을 비행 제어에 사용하지 마세요.
@@ -6,13 +19,13 @@
 3. 보드 전체를 보여 주고 잠시 멈추면 자동 촬영됩니다. 중앙과 가장자리, 거리, 상하 및 좌우 기울기를 바꿔 15장을 수집합니다. Q 또는 Esc로 취소합니다.
 4. 콘솔에서 실제 ArUco 마커의 검은 정사각형 바깥 한 변 길이를 mm로 입력합니다. 흰 여백은 제외합니다. 모든 마커는 같은 크기여야 합니다.
 5. 이후 자동으로 추적합니다. M은 재보정입니다. 카메라, 줌, 초점, 해상도 또는 마커 크기가 바뀌면 재보정하세요.
-6. 출발 전 system/TEST_DISTANCE.cmd에서 실측한 거리(m)를 입력하고 AUTO에서 4X4_50 ID 7을 확인합니다. err는 추정값에서 실측값을 뺀 오차(cm)입니다.
+6. 출발 전 system/TEST_DISTANCE.cmd에서 실측한 거리(m)를 입력하고 AUTO에서 4X4_50 ID 7을 확인합니다. err는 표시 거리에서 실측값을 뺀 오차(cm)입니다.
 거리 누락은 측정 실패이며 0 m가 아닙니다. 실제 비행 제어용으로 검증되지 않았습니다.
 
 # Calibrated tracking
 
 Open either normal camera launcher. The preview opens immediately. ESTIMATED (~) assumes a 65 degree horizontal field of view and a 60 mm marker by default. Adjust the measured black edge with +/- in 1 mm steps. The width is remembered per camera profile. Estimates are for preview only, never flight control. A saved calibration takes priority.
-Optional: press M to calibrate. Before motion, fix the camera and show a flat 10 by 7 checkerboard of square cells (9 by 6 inner corners) with white margins. Hold each pose steady until the count advances. Vary position, distance and tilt about both axes for 15 views. Q cancels and exits.
+Optional: press M to calibrate. Before motion, fix the camera and show a flat 10 by 7 checkerboard of square cells (9 by 6 inner corners) with white margins. Hold each pose steady until the count advances. Vary position, distance and tilt about both axes for 15 views. Q cancels calibration.
 Enter the actual outer black ArUco square width in mm, excluding white margins. All markers must share that size. Calibration is saved per camera role, device name and capture resolution. Identically named devices can share a profile. Press M to recalibrate after changing camera, zoom, focus or marker size.
 Check known ranges with system/TEST_DISTANCE.cmd and 4X4_50 ID 7 before motion. Use steady lighting and avoid motion blur. Missing measurements are unavailable, never zero. These measurements have not been validated for flight control.
 The ROS 2 /camera/aruco message includes distance_m, xyz_m (right, down, forward), rotation_vector_rad, marker_side_m and reprojection_px for valid poses.
